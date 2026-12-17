@@ -1,1 +1,4 @@
 .env
+docs/ai-notes.md
+.pixi/
+__pycache__/
