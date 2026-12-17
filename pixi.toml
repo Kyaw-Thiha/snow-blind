@@ -1,0 +1,28 @@
+[workspace]
+name = "snow-blind"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[feature.data.dependencies]
+python = "3.11.*"
+numpy = "*"
+pyyaml = "*"
+pillow = "*"
+pyarrow = "*"
+zstandard = "*"
+boto3 = "*"
+python-dotenv = "*"
+tqdm = "*"
+pyproj = "*"
+# Needed to run the gate tests inside the data environment.
+pytest = "*"
+
+[feature.data.pypi-dependencies]
+# Headless OpenCV wheel; not published on conda-forge under this name.
+opencv-python-headless = "*"
+
+[environments]
+data = ["data"]
+
+[tasks]
+test = "pytest tests -q"
