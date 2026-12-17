@@ -1,0 +1,41 @@
+# D5: internal CADC classes, ignored labels, and target-stack class maps.
+internal:
+  - Car
+  - Truck
+  - Bus
+  - Pedestrian
+  - Bicycle
+
+ignore:
+  - Horse_and_Buggy
+  - Animals
+  - Garbage_Containers_on_Wheels
+  - Traffic_Guidance_Objects
+
+label_map:
+  Car: Car
+  Truck: Truck
+  Bus: Bus
+  Bicycle: Bicycle
+  Pedestrian: Pedestrian
+  Pedestrian_With_Object: Pedestrian
+  Horse_and_Buggy: ignore
+  Animals: ignore
+  Garbage_Containers_on_Wheels: ignore
+  Traffic_Guidance_Objects: ignore
+
+# Internal class -> nuScenes detection class (BEVFusion).
+nuscenes:
+  Car: car
+  Truck: truck
+  Bus: bus
+  Pedestrian: pedestrian
+  Bicycle: bicycle
+
+# Internal class -> Argoverse 2 sensor class (DONUT).
+argoverse2:
+  Car: CAR
+  Truck: TRUCK
+  Bus: BUS
+  Pedestrian: PEDESTRIAN
+  Bicycle: BICYCLE

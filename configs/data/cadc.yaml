@@ -1,0 +1,67 @@
+# CADC / CADC-clear sources, dev subset and R2 shard layout (no secrets).
+dataset_root: /home/kevin/data/snowblind
+dataset_root_env: SNOWBLIND_DATA_ROOT
+
+urls:
+  cadc: https://wiselab.uwaterloo.ca/cadc/
+  cadcd_data: https://wiselab.uwaterloo.ca/cadcd_data/
+  cadc_clear: https://wiselab.uwaterloo.ca/cadc-clear/
+  sequence_pairs: https://wiselab.uwaterloo.ca/cadc-clear/sequence_pairs.yaml
+
+r2:
+  prefix: snowblind/v1
+  parts:
+    - labeled
+    - raw_lidar
+    - raw_poses
+  # drive_id is "YYYY_MM_DD/NNNN"; one tar per drive and part.
+  shard_key: snowblind/v1/{dataset}/{part}/{drive_id}.tar
+
+# Snowfall levels 0..4: 0 = no snow points removed (<25), 1 light 25-249,
+# 2 medium 250-499, 3 heavy 500-749, 4 extreme 750-1500 (CADC paper bins).
+snowfall_level_bins:
+  - {level: 0, min: 0, max: 24}
+  - {level: 1, min: 25, max: 249}
+  - {level: 2, min: 250, max: 499}
+  - {level: 3, min: 500, max: 749}
+  - {level: 4, min: 750, max: 1500}
+
+# Five CADC drives spanning the snowfall bins present in route stats, plus
+# their paired CADC-clear sequences. Raw data is fetched only for drives
+# with include_raw: true.
+dev_subset:
+  - drive_id: 2018_03_06/0001
+    dataset: cadc
+    snowfall_level: 1
+    snow_points_removed: 26
+    road_snow_cover: None
+    paired_drive_ids: [2018_03_05/0025]
+    include_raw: true
+  - drive_id: 2018_03_06/0002
+    dataset: cadc
+    snowfall_level: 2
+    snow_points_removed: 340
+    road_snow_cover: None
+    paired_drive_ids: [2018_03_05/0029]
+    include_raw: false
+  - drive_id: 2019_02_27/0027
+    dataset: cadc
+    snowfall_level: 2
+    snow_points_removed: 323
+    road_snow_cover: Covered
+    paired_drive_ids: [2018_04_02/0070]
+    include_raw: true
+  - drive_id: 2019_02_27/0006
+    dataset: cadc
+    snowfall_level: 3
+    snow_points_removed: 590
+    road_snow_cover: Covered
+    paired_drive_ids: [2018_02_22/0020]
+    include_raw: false
+  - drive_id: 2019_02_27/0009
+    dataset: cadc
+    snowfall_level: 4
+    snow_points_removed: 803
+    road_snow_cover: Covered
+    paired_drive_ids: [2018_02_22/0008]
+    include_raw: false
