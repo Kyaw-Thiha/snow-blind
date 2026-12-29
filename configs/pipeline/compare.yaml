@@ -1,0 +1,16 @@
+# Every detect x track x predict combination below is run by:
+#   pixi run pipeline configs/pipeline/compare.yaml
+# The name on the left goes into the run folder name. The file name on the right picks the adapter.
+dataset: cadc
+split: val
+
+detect:
+  lidar: configs/detector/bevfusion_l.yaml
+  fusion: configs/detector/bevfusion_lc.yaml
+
+track:
+  mctrack: configs/tracker/mctrack.yaml
+
+predict:
+  donut: configs/forecaster/donut.yaml
+  simpl: configs/forecaster/simpl.yaml
