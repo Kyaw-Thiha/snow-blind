@@ -1,0 +1,24 @@
+# BEVFusion lidar+camera detector: mmdet3d projects/BEVFusion nuScenes checkpoint.
+mmdet3d_config: third_party/mmdetection3d/projects/BEVFusion/configs/bevfusion_lidar-cam_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d.py
+
+input_modality:
+  use_lidar: true
+  use_camera: true
+  # All 8 CADC cameras in calibration order (00 camera_F .. 07 camera_FL).
+
+# 256-channel 180x180 fused BEV after the camera/lidar fuser.
+bev_module: fusion_layer
+bev_channels: 256
+
+final_dim: [256, 704]  # height, width after resize/crop
+num_sweeps: 4
+# Rotate CADC lidar (x forward) into the nuScenes lidar frame (x right, y forward).
+# y-forward is untested on lidar+camera (4 GB GPU OOM); lidar-only uses true.
+lidar_y_forward: false
+score_threshold: 0.05
+
+checkpoint:
+  name: bevfusion_lidar-cam_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-5239b1af.pth
+  sha256: e68c6c084d8971f4f879751b0ed3981f575c24ee3cf385a1e39197c26a9bb3ab
+  r2_key: snowblind/ckpt/bevfusion_lidar-cam_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-5239b1af.pth
+  url: https://download.openmmlab.com/mmdetection3d/v1.1.0_models/bevfusion/bevfusion_lidar-cam_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-5239b1af.pth
