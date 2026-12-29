@@ -1,0 +1,107 @@
+# K-Radar drives used for the blocked-lidar test. Never use K-Radar's own split: it puts
+# frames of every drive in both halves. Weather is K-Radar's tag; times are Korean.
+drives:
+  "5":
+    split: test
+    weather: clear
+    start: "2022-01-28 17:09"
+  "9":
+    split: test
+    weather: clear
+    start: "2022-01-26 17:07"
+  "12":
+    split: test
+    weather: clear
+    start: "2022-01-26 17:14"
+  "13":
+    split: test
+    weather: overcast
+    start: "2022-01-26 17:16"
+  "15":
+    split: test
+    weather: clear
+    start: "2022-01-28 16:41"
+  "18":
+    split: test
+    weather: clear
+    start: "2022-01-28 16:52"
+  "20":
+    split: test
+    weather: clear
+    start: "2022-01-28 17:08"
+  "27":
+    split: test
+    weather: sleet
+    start: "2022-02-14 08:08"
+  "28":
+    split: test
+    weather: sleet
+    start: "2022-02-14 08:11"
+  "29":
+    split: test
+    weather: sleet
+    start: "2022-02-14 08:13"
+  "30":
+    split: test
+    weather: sleet
+    start: "2022-02-14 08:27"
+  "31":
+    split: test
+    weather: sleet
+    start: "2022-02-14 09:23"
+  "35":
+    split: test
+    weather: sleet
+    start: "2022-02-14 20:13"
+  "36":
+    split: test
+    weather: sleet
+    start: "2022-02-14 20:16"
+  "37":
+    split: test
+    weather: sleet
+    start: "2022-02-14 20:32"
+  "46":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-18 22:14"
+  "47":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-18 22:15"
+  "50":
+    split: test
+    weather: sleet
+    start: "2022-03-18 22:48"
+  "51":
+    split: test
+    weather: sleet
+    start: "2022-03-18 22:49"
+  "52":
+    split: test
+    weather: sleet
+    start: "2022-03-18 22:50"
+  "53":
+    split: test
+    weather: sleet
+    start: "2022-03-19 08:49"
+  "54":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-19 09:05"
+  "55":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-19 09:11"
+  "56":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-19 09:37"
+  "57":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-19 09:38"
+  "58":
+    split: test
+    weather: heavy_snow
+    start: "2022-03-19 09:39"

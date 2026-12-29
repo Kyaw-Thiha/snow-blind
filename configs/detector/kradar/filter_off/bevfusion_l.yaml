@@ -1,0 +1,38 @@
+# BEVFusion lidar-only detector on K-Radar with the near-car snow filter off.
+mmdet3d_config: third_party/mmdetection3d/projects/BEVFusion/configs/bevfusion_lidar_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d.py
+
+input_modality:
+  use_lidar: true
+  use_camera: false
+
+# 256-channel 180x180 fused BEV before the SECOND backbone.
+bev_module: pts_middle_encoder
+bev_channels: 256
+
+final_dim: [256, 704]  # height, width after resize/crop
+num_sweeps: 4
+# Rotate CADC-style lidar (x forward) into the nuScenes lidar frame (x right, y forward).
+lidar_y_forward: true
+drop_near_snow: false
+score_threshold: 0.05
+# K-Radar labels "Bus or Truck" map to Truck; keep nuScenes trailer and construction
+# vehicle detections as Truck so tracker and scoring see the same boxes.
+extra_classes:
+  trailer: Truck
+  construction_vehicle: Truck
+intensity_max: 255
+
+# Fitted on clear drives 5, 9, 18 by scripts/eval/kradar/kradar_detection.py on 2026-12-28.
+z_shift: -0.3794456386566163
+intensity_scale: 0.7058823529411765
+row_step: 2
+score_cutoff: 0.15
+fitted_on: "2026-12-28"
+
+checkpoint:
+  name: bevfusion_lidar_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-2628f933.pth
+  sha256: 2628f933277774e194932815ea1a5d66a0bd9f69ebc8d9040e8c92760bb6652e
+  r2_key: snowblind/ckpt/bevfusion_lidar_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-2628f933.pth
+  url: https://download.openmmlab.com/mmdetection3d/v1.1.0_models/bevfusion/bevfusion_lidar_voxel0075_second_secfpn_8xb4-cyclic-20e_nus-3d-2628f933.pth
+
+save_feature_map: false
