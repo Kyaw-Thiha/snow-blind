@@ -1,0 +1,15 @@
+# Shared short clips for viz, tracking and forecasting checks (see docs/data_layout.md pairs).
+# 2019_02_27/0009 and 2019_02_27/0043 come earlier in the preference order but are in our test split.
+clips:
+  - {name: snow_a, pair: a, dataset: cadc, drive: 2018_03_06/0001, first_frame: 34, last_frame: 99,
+     first_ns: 1520348563199886000, last_ns: 1520348582700376000,
+     reason: "66 frames/19.5 s; 180 moving boxes (10 tracks) within 50 m; GPS path 199.7 m matches clear_a's 204.3 m (all clear poses within 10 m); skips the first 12 s, where ego moves only 9.9 m"}
+  - {name: clear_a, pair: a, dataset: cadc_clear, drive: 2018_03_05/0025, first_frame: 0, last_frame: 98,
+     first_ns: 1520252049800133000, last_ns: 1520252069400155000,
+     reason: "all 60 processed frames/19.6 s; GPS path 204.3 m on the same stretch as snow_a"}
+  - {name: snow_b, pair: b, dataset: cadc, drive: 2019_02_27/0065, first_frame: 0, last_frame: 65,
+     first_ns: 1551281775400768000, last_ns: 1551281794900595000,
+     reason: "66 frames/19.5 s; most moving boxes (876 boxes, 33 tracks) within 50 m; GPS path 140.8 m lies on clear_b's path (median 1.4 m, 63% of clear_b within 15 m); snow is slower than partner (7.0 vs 13.6 m/s) so 20 s covers only part of its 264.3 m stretch"}
+  - {name: clear_b, pair: b, dataset: cadc_clear, drive: 2018_02_22/0023, first_frame: 0, last_frame: 98,
+     first_ns: 1519315417699902000, last_ns: 1519315437299925000,
+     reason: "all 60 processed frames/19.6 s; GPS path 264.3 m on the same stretch as snow_b"}

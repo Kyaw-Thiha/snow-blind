@@ -1,0 +1,117 @@
+# Film look: every size, colour, position and timing of the Snow Blind film.
+canvas:
+  width: 1920
+  height: 1080
+  fps: 60
+
+fonts:
+  regular: /usr/share/fonts/TTF/DejaVuSans.ttf
+  bold: /usr/share/fonts/TTF/DejaVuSans-Bold.ttf
+
+colours:
+  panel_bg: [18, 20, 26]
+  card_bg: [16, 18, 24]
+  accent: [255, 138, 46]
+  accent_soft: [255, 176, 102]
+  blue: [70, 150, 235]
+  text: [238, 240, 244]
+  text_dim: [186, 193, 204]
+  text_faint: [132, 139, 150]
+  shadow: [0, 0, 0]
+
+transitions:
+  dissolve_s: 0.5
+
+title_card:
+  duration_s: 5.0
+  x: 96
+  title_y_frac: 0.40
+  title_size: 112
+  subtitle_size: 40
+  subtitle_gap: 26
+  gradient_w: 0.65
+  gradient_alpha: 240
+  gradient_hold_frac: 0.78
+  gradient_hold_drop: 0.35
+
+overview:
+  duration_s: 4.0
+  bg_alpha: 255
+  title_size: 74
+  title_y: 280
+  subtitle_size: 34
+  subtitle_y: 376
+  block_size: 42
+  block_text_dy: -6
+  block_w: 390
+  block_h: 100
+  block_gap: 30
+  block_alpha: 210
+  radius: 12
+  grid_top: 506
+  first_lit_s: 0.75
+  between_s: 0.55
+  light_on_s: 0.45
+  model_size: 26
+  model_gap: 18
+  footer_size: 26
+  footer_y: 722
+  footer_gap: 36
+
+chapter_card:
+  x: 40
+  y: 74
+  width: 780
+  height: 200
+  radius: 10
+  pad: 22
+  bar_w: 5
+  text_indent: 12
+  card_alpha: 214
+  line1_size: 44
+  line1_gap: 16
+  line2_size: 27
+  fade_in_s: 0.35
+  hold_s: 1.45
+  fade_out_s: 0.35
+  rise_px: 10
+
+chapter_strip:
+  x: 0
+  y: 1024
+  width: 1920
+  height: 56
+  gap: 4
+  inactive_alpha: 0.35
+  label_size: 18
+  label_bottom: 12
+  bar_h: 5
+  fade_in_s: 0.35
+  hold_s: 2.15
+  fade_out_s: 0.4
+
+comparison:
+  label_size: 30
+  label_y: 38
+  margin: 48
+  fade_in_s: 0.4
+  fade_out_s: 0.4
+  divider_w: 3
+  caption_size: 30
+  caption_y: 975
+  caption_margin: 48
+  line_height: 1.25
+  caption_start_s: 0.2
+  caption_fade_in_s: 0.4
+  caption_hold_s: 5.0
+  caption_fade_out_s: 0.4
+  caption_box_alpha: 238
+  caption_radius: 8
+  caption_pad_x: 26
+  caption_pad_y: 10
+
+end_card:
+  duration_s: 5.0
+  title_size: 96
+  line_size: 30
+  gap: 26

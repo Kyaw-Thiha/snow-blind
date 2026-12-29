@@ -1,0 +1,15 @@
+# Short cut of the film: start and length in seconds inside each finished clip, in play order.
+file: 00_snow_blind_short.mp4
+overview_subtitle: "Zero-shot test on the detect-track-predict pipeline"
+end_card_extra: "Side by sides are matched by GPS, so the clear drive is retimed there."
+segments:
+  - {name: title, start: 0.0, length: 3.0}
+  - {name: overview, start: 0.0, length: 4.0}
+  - {name: clear_a, start: 0.0, length: 5.0}
+  - {name: clear_b, start: 0.0, length: 5.0}
+  - {name: snow_a, start: 0.0, length: 5.0}
+  - {name: snow_b, start: 0.0, length: 5.0}
+  # The burned-in caption of the side by sides ends at 6.0 s, so start after it.
+  - {name: compare_a, start: 6.2, length: 6.0}
+  - {name: compare_b, start: 6.2, length: 6.0}
+  - {name: end, start: 0.0, length: 5.0}

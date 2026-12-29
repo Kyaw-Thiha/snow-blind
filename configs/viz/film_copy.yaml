@@ -1,0 +1,47 @@
+# Every on-screen string of the Snow Blind film. No em dash and no en dash anywhere in this file.
+title:
+  title: "Snow Blind"
+  subtitle: "A zero-shot driving stack in Canadian winter"
+
+overview:
+  subtitle: "Zero-shot models on Canadian winter driving"
+  blocks: [LiDAR, Detection, Tracking, Forecasting]
+  models:
+    LiDAR: "10 Hz sweeps"
+    Detection: "BEVFusion, lidar only"
+    Tracking: "MCTrack"
+    Forecasting: "DONUT"
+  footer_lines:
+    - "BEVFusion trained on nuScenes, DONUT on Argoverse 2. MCTrack has no learned weights."
+    - "Nothing was trained on this data; only the score cutoffs were set on it."
+
+chapters:
+  clear_a:
+    line1: CLEAR
+    line2: "Road A, no snowfall"
+  clear_b:
+    line1: CLEAR
+    line2: "Road B, no snowfall"
+  snow_a:
+    line1: SNOW
+    line2: "Road A, light snowfall"
+  snow_b:
+    line1: SNOW
+    line2: "Road B, extreme snowfall"
+
+chapter_strip:
+  labels: [LIDAR, DETECTION, TRACKING, FORECASTING]
+  active: [LIDAR, DETECTION, TRACKING, FORECASTING]
+
+comparison:
+  left_label: "Clear"
+  right_label: "Snow"
+  caption: "Same road, matched by GPS. Snow plays in real time; clear is retimed to the same place."
+
+end_card:
+  title: "Snow Blind"
+  lines:
+    - "A zero-shot detection, tracking and forecasting stack on snowy Canadian roads."
+    - "Clips play at true speed. The camera records at 10 Hz; the frames in between are AI-generated for smooth playback."
+    - "Boxes and paths are interpolated between model outputs (about 3 per second)."
+    - "Data: CADC (CC BY-NC 4.0) and CADC+"
