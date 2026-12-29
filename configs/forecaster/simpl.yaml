@@ -1,0 +1,11 @@
+checkpoint:
+  name: simpl_av2_bezier_ckpt-fix.tar
+  sha256: 689f1e7c71129a9745b17dba998baf91120b578fe749cd413bf6564f6c911337
+checkpoint_dir: ~/.cache/snowblind/ckpt
+map:
+  mode: osm
+  cache_dir: ~/.cache/snowblind/osm
+  radius_m: 120.0
+  lane_width: 3.5
+  dummy_far_lane: true
+min_history_s: 2.0
