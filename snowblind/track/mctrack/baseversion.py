@@ -1,19 +1,19 @@
-"""Export Snowblind records to MCTrack's BaseVersion JSON format.
-
-Maps each scene id to frame dicts with ENU bboxes and global/ego/lidar/camera transforms.
-"""
+"""Export Snowblind frames and detections to MCTrack frame dicts."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
 import numpy as np
 
 from snowblind.data.classes import IGNORE, load_classes
 from snowblind.data.geometry import invert, wrap_yaw
 from snowblind.data.records import Box, DriveInfo, Frame
+
+if TYPE_CHECKING:
+    from snowblind.detect.base import Detection
 
 
 def _track_kinematics(
@@ -152,3 +152,64 @@ def write_baseversion(
     with open(out, "w") as handle:
         json.dump(data, handle)
     return data
+
+
+def detection_bbox(
+    detection: "Detection",
+    nuscenes: dict[str, str],
+) -> dict[str, Any]:
+    """Export one detection as an MCTrack bbox dict in the drive ENU frame."""
+    # MCTrack uses pyquaternion order [w, x, y, z].
+    half = 0.5 * float(detection.yaw_enu)
+    return {
+        "detection_score": float(detection.score),
+        "category": nuscenes[detection.cls],
+        "global_xyz": [float(v) for v in detection.center_enu],
+        "global_orientation": [float(np.cos(half)), 0.0, 0.0, float(np.sin(half))],
+        "global_yaw": wrap_yaw(float(detection.yaw_enu)),
+        "lwh": [float(v) for v in detection.size_lwh],
+        "global_velocity": [float(v) for v in detection.vel_enu],
+        "global_acceleration": [0.0, 0.0],
+        "bbox_image": {},
+    }
+
+
+def export_frame(
+    frame_id: int,
+    frame: Frame,
+    detections: Sequence["Detection"],
+    classes: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Export one processed frame and its detections as an MCTrack frame dict."""
+    config = classes or load_classes()
+    nuscenes = config["nuscenes"]
+    return {
+        "frame_id": int(frame_id),
+        "timestamp": float(frame.timestamp_ns) * 1e-9,
+        "transform_matrix": np.asarray(frame.T_enu_lidar, dtype=np.float64)
+        .reshape(4, 4)
+        .tolist(),
+        "bboxes": [detection_bbox(det, nuscenes) for det in detections],
+    }
+
+
+def export_detections(
+    frames: Sequence[Frame],
+    detections: Sequence["Detection"],
+    classes: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Export time-ordered frames and detections to MCTrack frame dicts."""
+    config = classes or load_classes()
+    by_timestamp: dict[int, list[Any]] = {}
+    for detection in detections:
+        by_timestamp.setdefault(int(detection.timestamp_ns), []).append(detection)
+    ordered = sorted(frames, key=lambda frame: frame.timestamp_ns)
+    return [
+        export_frame(
+            frame_id,
+            frame,
+            by_timestamp.get(int(frame.timestamp_ns), []),
+            classes=config,
+        )
+        for frame_id, frame in enumerate(ordered)
+    ]
