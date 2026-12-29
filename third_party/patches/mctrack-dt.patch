@@ -1,0 +1,128 @@
+diff --git a/third_party/MCTrack/tracker/base_tracker.py b/third_party/MCTrack/tracker/base_tracker.py
+index d69d59e..e2f2978 100755
+--- a/third_party/MCTrack/tracker/base_tracker.py
++++ b/third_party/MCTrack/tracker/base_tracker.py
+@@ -26,9 +26,10 @@ class Base3DTracker:
+             trajs.append(all_trajs[i])
+         return trajs
+ 
+-    def predict_before_associate(self):
++    def predict_before_associate(self, frame_info=None):
++        timestamp = getattr(frame_info, "timestamp", None)
+         for track_id, traj in self.all_trajs.items():
+-            traj.predict()
++            traj.predict(timestamp)
+ 
+     def track_single_frame(self, frame_info):
+         """
+@@ -39,7 +40,7 @@ class Base3DTracker:
+             output:
+                 output_trajs: Updated trajectories after performing tracking and matching for the current frame.
+         """
+-        self.predict_before_associate()
++        self.predict_before_associate(frame_info)
+ 
+         trajs = self.get_trajectory_bbox(self.all_trajs)
+         trajs_cnt, dets_cnt = len(trajs), len(frame_info.bboxes)
+@@ -63,7 +64,7 @@ class Base3DTracker:
+             else:
+                 unmatched_trajs[track_id] = self.all_trajs[track_id]
+                 if not self.cfg["IS_RV_MATCHING"]:
+-                    self.all_trajs[track_id].unmatch_update(frame_info.frame_id)
++                    self.all_trajs[track_id].unmatch_update(frame_info.frame_id, getattr(frame_info, "timestamp", None))
+ 
+         init_bboxes = frame_info.bboxes
+         if self.cfg["IS_RV_MATCHING"]:
+@@ -106,13 +107,13 @@ class Base3DTracker:
+                         np.array(trk_bbox.global_xyz) - np.array(det_bbox.global_xyz)
+                     )
+                     if diff_rot > 90 or dist > 5:
+-                        self.all_trajs[track_id].unmatch_update(frame_info.frame_id)
++                        self.all_trajs[track_id].unmatch_update(frame_info.frame_id, getattr(frame_info, "timestamp", None))
+                         continue
+                     self.all_trajs[track_id].update(
+                         det_bbox, float(cost_matrix_inbev[indexes])
+                     )
+                 else:
+-                    self.all_trajs[track_id].unmatch_update(frame_info.frame_id)
++                    self.all_trajs[track_id].unmatch_update(frame_info.frame_id, getattr(frame_info, "timestamp", None))
+ 
+             matched_det_indices = set(match_res_inbev[:, 1])
+             unmatched_det_indices = np.array(
+diff --git a/third_party/MCTrack/tracker/bbox.py b/third_party/MCTrack/tracker/bbox.py
+index 07dfc68..b179a9f 100755
+--- a/third_party/MCTrack/tracker/bbox.py
++++ b/third_party/MCTrack/tracker/bbox.py
+@@ -27,6 +27,8 @@ class BBox:
+         self.global_yaw = bbox["global_yaw"]
+         self.global_velocity = bbox["global_velocity"]
+         self.global_acceleration = bbox["global_acceleration"]
++        self.dt = bbox.get("dt", 0.5)
++        self.timestamp = bbox.get("timestamp")
+         self.global_xyz_last = self.backward_prediction()
+ 
+         self.global_velocity_fusion = self.global_velocity
+@@ -52,7 +54,7 @@ class BBox:
+         self.unmatch_length = 0
+ 
+     def backward_prediction(self):
+-        last_xy = np.array(self.global_xyz[:2]) - np.array(self.global_velocity) * 0.5
++        last_xy = np.array(self.global_xyz[:2]) - np.array(self.global_velocity) * self.dt
+         return last_xy.tolist() + [self.global_xyz[2]]
+ 
+     def transform_quaternion2yaw(self, orientation):
+diff --git a/third_party/MCTrack/tracker/trajectory.py b/third_party/MCTrack/tracker/trajectory.py
+index f19c4da..c423735 100755
+--- a/third_party/MCTrack/tracker/trajectory.py
++++ b/third_party/MCTrack/tracker/trajectory.py
+@@ -165,7 +165,17 @@ class Trajectory:
+ 
+         return measure
+     
+-    def predict(self):
++    def _set_dt(self, dt):
++        if dt is None or dt <= 0:
++            return
++        self.kalman_filter_pose.dt = dt
++        self.kalman_filter_yaw.dt = dt
++        self.kalman_filter_size.dt = dt
++
++    def predict(self, timestamp=None):
++        last_timestamp = self.bboxes[-1].timestamp
++        if timestamp is not None and last_timestamp is not None:
++            self._set_dt(timestamp - last_timestamp)
+         predict_state = self.kalman_filter_pose.predict()
+         predict_yaw = self.kalman_filter_yaw.predict()
+         predict_size = self.kalman_filter_size.predict()
+@@ -184,6 +194,9 @@ class Trajectory:
+         self.bboxes[-1].lwh_fusion = predict_lwh   
+ 
+     def update(self, bbox: BBox, matched_score):
++        last_timestamp = self.bboxes[-1].timestamp
++        if bbox.timestamp is not None and last_timestamp is not None:
++            self._set_dt(bbox.timestamp - last_timestamp)
+         bbox.track_id = self.track_id
+         self.track_length += 1
+         bbox.track_length = self.track_length
+@@ -240,9 +253,12 @@ class Trajectory:
+ 
+         return self.bboxes[-1]
+ 
+-    def unmatch_update(self, frame_id):
++    def unmatch_update(self, frame_id, timestamp=None):
+         self.unmatch_length += 1
+ 
++        last_timestamp = self.bboxes[-1].timestamp
++        if timestamp is not None and last_timestamp is not None:
++            self._set_dt(timestamp - last_timestamp)
+         predict_state = self.kalman_filter_pose.predict()
+         predict_yaw = self.kalman_filter_yaw.predict()
+         predict_size = self.kalman_filter_size.predict()
+@@ -259,6 +275,7 @@ class Trajectory:
+         fake_bbox.det_score = 0
+         fake_bbox.is_fake = True
+         fake_bbox.frame_id = frame_id
++        fake_bbox.timestamp = timestamp if last_timestamp is not None else None
+         
+         fake_xyz = fake_update_state[:2].tolist() + [fake_bbox.global_xyz_lwh_yaw[2]]
+         fake_lwh = predict_size[:2].tolist() + [fake_bbox.global_xyz_lwh_yaw[5]]

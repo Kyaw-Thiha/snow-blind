@@ -1,0 +1,13 @@
+diff --git a/third_party/MCTrack/tracker/matching.py b/third_party/MCTrack/tracker/matching.py
+index 25d96ee..f546b12 100755
+--- a/third_party/MCTrack/tracker/matching.py
++++ b/third_party/MCTrack/tracker/matching.py
+@@ -180,7 +180,7 @@ def cost_calculate_general(trajs, dets, cfg, transform_matrix, is_rv=False):
+ 
+     for t, trk in enumerate(trajs):
+         for d, det in enumerate(dets):
+-            trk_category = cfg["CATEGORY_MAP_TO_NUMBER"][trajs[0].bboxes[-1].category]
++            trk_category = cfg["CATEGORY_MAP_TO_NUMBER"][trk.bboxes[-1].category]
+             match_type = "BEV"
+             if is_rv:
+                 match_type = "RV"

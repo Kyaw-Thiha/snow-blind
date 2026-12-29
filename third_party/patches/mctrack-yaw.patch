@@ -1,0 +1,60 @@
+diff --git a/third_party/MCTrack/utils/utils.py b/third_party/MCTrack/utils/utils.py
+--- a/third_party/MCTrack/utils/utils.py
++++ b/third_party/MCTrack/utils/utils.py
+@@ -25,14 +25,10 @@
+         radian = radian - n * 2 * np.pi
+         radians_norm.append(radian)
+     radians_norm = np.array(radians_norm)
+-    if len(radians_norm) == 1:
+-        radian_norm = radians_norm[0]
+-    else:
+-        radian_norm = radians_norm
+-    if radian_norm > np.pi:
+-        return radian_norm - np.pi
+-    else:
+-        return radian_norm
++    radian_norm = np.where(radians_norm > np.pi, radians_norm - 2 * np.pi, radians_norm)
++    if len(radian_norm) == 1:
++        return radian_norm[0]
++    return radian_norm
+ 
+ 
+ def norm_realative_radian(radians_diff):
+diff --git a/third_party/MCTrack/kalmanfilter/extend_kalman.py b/third_party/MCTrack/kalmanfilter/extend_kalman.py
+--- a/third_party/MCTrack/kalmanfilter/extend_kalman.py
++++ b/third_party/MCTrack/kalmanfilter/extend_kalman.py
+@@ -76,6 +76,19 @@
+         self.x[0][0] = norm_radian(self.x[0][0])
+         return np.array(self.x.reshape(self.n))
+ 
++    def update(self, z):
++        self.x = self.f(self.x)
++        self.F = self.getF(self.x)
++        self.P = self.F * self.P * self.F.T + self.Q
++        H = np.matrix([[1.0, 0.0]])
++        S = float((H * self.P * H.T)[0, 0]) + float(self.R[0, 0])
++        G = self.P * H.T / S
++        info_gain = norm_realative_radian(np.array(z).reshape(-1)[0] - float((H * self.x)[0, 0]))
++        self.x += G * info_gain
++        self.P = (self.I - G * H) * self.P
++        self.x[0][0] = norm_radian(self.x[0][0])
++        return np.array(self.x.reshape(self.n))
++
+ 
+ class KF_SIZE(KF_Base):
+     """
+diff --git a/third_party/MCTrack/tracker/trajectory.py b/third_party/MCTrack/tracker/trajectory.py
+--- a/third_party/MCTrack/tracker/trajectory.py
++++ b/third_party/MCTrack/tracker/trajectory.py
+@@ -152,10 +152,8 @@
+         if filter_flag == "pose":
+             measure = np.array([global_xyz[0], global_xyz[1], global_velocity[0], global_velocity[1]])
+         elif filter_flag == "yaw":
+-            vel_yaw = np.arctan2(global_velocity[1], global_velocity[0]+1e-5)
+-            vel_yaw_norm = norm_radian(vel_yaw)
+             pose_yaw_norm = norm_radian(global_yaw)
+-            measure = np.array([pose_yaw_norm, vel_yaw_norm])
++            measure = np.array([pose_yaw_norm])
+         elif filter_flag == "size":
+             measure = np.array([lwh[0], lwh[1]])
+         elif filter_flag == "rvbox":

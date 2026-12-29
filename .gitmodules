@@ -1,0 +1,12 @@
+[submodule "third_party/MCTrack"]
+	path = third_party/MCTrack
+	url = https://github.com/megvii-research/MCTrack
+[submodule "third_party/DONUT"]
+	path = third_party/DONUT
+	url = https://github.com/MKnoche/DONUT
+[submodule "third_party/SIMPL"]
+	path = third_party/SIMPL
+	url = https://github.com/HKUST-Aerial-Robotics/SIMPL
+[submodule "third_party/mmdetection3d"]
+	path = third_party/mmdetection3d
+	url = https://github.com/open-mmlab/mmdetection3d
