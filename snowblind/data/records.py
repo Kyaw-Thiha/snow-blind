@@ -28,7 +28,7 @@ class CameraCalib:
 
 @dataclass
 class Calib:
-    """Drive calibration: eight cameras and the lidar-to-IMU extrinsic."""
+    """Drive calibration: cameras (empty when there are none) and the lidar-to-IMU extrinsic."""
 
     cameras: list[CameraCalib]
     T_imu_lidar: np.ndarray  # 4x4 lidar -> IMU
@@ -38,8 +38,8 @@ class Calib:
 class DriveInfo:
     """Per-drive metadata and calibration."""
 
-    dataset: str  # "cadc" or "cadc_clear"
-    drive_id: str  # "YYYY_MM_DD/NNNN"
+    dataset: str  # "cadc", "cadc_clear" or "kradar"
+    drive_id: str  # "YYYY_MM_DD/NNNN" for CADC, drive number for K-Radar
     split: str  # e.g. "train", "val", "test"
     snowfall_level: int | None  # 0..4, None if unknown
     road_snow_cover: str | None  # "Covered" or "None"
@@ -52,7 +52,7 @@ class DriveInfo:
 class Box:
     """One annotated object in a frame, in lidar and drive-ENU frames."""
 
-    track_id: str  # CADC uuid or CADC-clear "<date>/<seq>-<n>"
+    track_id: str  # CADC uuid, CADC-clear "<date>/<seq>-<n>" or K-Radar "<id>_<segment>"
     cls: str  # internal class or "ignore"
     raw_label: str  # original 3d_ann.json label string
     center_lidar: np.ndarray  # (x, y, z) metres in lidar frame
@@ -75,7 +75,7 @@ class Frame:
     labeled_idx: int | None  # index into labeled data / 3d_ann.json, if labeled
     T_enu_lidar: np.ndarray  # 4x4 lidar -> ENU
     lidar_path: str  # relative to the dataset root
-    camera_paths: list[str]  # eight paths relative to root; empty if unlabeled raw
+    camera_paths: list[str]  # paths relative to root; empty without cameras
     boxes: list[Box] = field(default_factory=list)
 
 

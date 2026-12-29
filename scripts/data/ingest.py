@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from snowblind.data import shards  # noqa: E402
 from snowblind.data.r2 import R2Client  # noqa: E402
+from snowblind.data.splits import load_split_entries  # noqa: E402
 
 CONFIG_PATH = REPO_ROOT / "configs" / "data" / "cadc.yaml"
 MERGED_MANIFEST_KEY = f"{shards.R2_PREFIX}/manifest.jsonl"
@@ -164,20 +165,32 @@ def _extract_zip(url: str, dest: Path, wanted) -> None:
                     _copy_stream(source, _safe_join(dest, info.filename))
 
 
-def _extract_tar_zst(url: str, dest: Path, wanted) -> None:
+def _stream_tar_zst(url: str, consume) -> None:
+    """Stream tar.zst members to consume(member, source) until it returns True."""
     import zstandard
 
     with urllib.request.urlopen(url, timeout=120) as response:
         reader = zstandard.ZstdDecompressor().stream_reader(_CountingReader(response))
+        # Stream members in archive order without seeking.
         with tarfile.open(fileobj=reader, mode="r|") as archive:
             for member in archive:
-                if not member.isfile() or not wanted(member.name):
+                if not member.isfile():
                     continue
-                target = _safe_join(dest, member.name)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                source = archive.extractfile(member)
-                with open(target, "wb") as handle:
-                    shutil.copyfileobj(source, handle, 1 << 20)
+                if consume(member, archive.extractfile(member)):
+                    return
+
+
+def _extract_tar_zst(url: str, dest: Path, wanted) -> None:
+    def save(member, source) -> bool:
+        if not wanted(member.name):
+            return False
+        target = _safe_join(dest, member.name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "wb") as handle:
+            shutil.copyfileobj(source, handle, 1 << 20)
+        return False
+
+    _stream_tar_zst(url, save)
 
 
 def _download(url: str, dest: Path) -> None:
@@ -410,6 +423,13 @@ def _merge_manifest(client: R2Client) -> int:
 
 def _select_entries(config: dict, args) -> list[dict]:
     entries = config["dev_subset"]
+    if args.all:
+        entries = []
+        for dataset in ("cadc", "cadc_clear"):
+            entries += [
+                {"dataset": dataset, "drive_id": drive_id, "include_raw": True}
+                for drive_id in sorted(load_split_entries(dataset))
+            ]
     if args.drive:
         by_id = {entry["drive_id"]: entry for entry in entries}
         selected = []
@@ -470,6 +490,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print plan and sizes only")
     parser.add_argument("--drive", action="append", default=[], help="drive_id YYYY_MM_DD/NNNN")
+    parser.add_argument(
+        "--all", action="store_true", help="every drive in configs/data/splits for both datasets"
+    )
     parser.add_argument("--limit", type=int, default=None, help="first N dev_subset drives")
     parser.add_argument(
         "--max-on-disk", type=int, default=2, help="max drives extracted locally at once"

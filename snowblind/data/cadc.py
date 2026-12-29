@@ -12,11 +12,11 @@ import numpy as np
 import yaml
 
 from snowblind.data.classes import internal_class, load_classes
-from snowblind.data.geometry import invert, novatel_to_pose, transform_box
+from snowblind.data.geometry import invert, novatel_to_pose, regular_clock_ns, transform_box
 from snowblind.data.records import Box, Calib, CameraCalib, DriveInfo, Frame
+from snowblind.data.splits import load_split_entries
 
 MAX_MATCH_OFFSET_NS = 50_000_000
-DEFAULT_SPLITS_DIR = Path(__file__).resolve().parents[2] / "configs" / "data" / "splits"
 
 _CALIB_CACHE: dict[str, Calib] = {}
 
@@ -76,10 +76,12 @@ def _load_calib(calib_dir: Path) -> Calib:
 
 
 def _load_drive_stats(dataset: str, drive_id: str, stats: Any) -> dict[str, Any]:
+    if stats is None:
+        return load_split_entries(dataset).get(drive_id, {})
     if isinstance(stats, dict):
         config = stats
     else:
-        path = Path(stats) if stats is not None else DEFAULT_SPLITS_DIR / f"{dataset}.yaml"
+        path = Path(stats)
         config = yaml.safe_load(path.read_text()) if path.is_file() else {}
     return (config or {}).get("drives", {}).get(drive_id, {}) or {}
 
@@ -258,7 +260,7 @@ def load_drive(
     info = DriveInfo(
         dataset=dataset,
         drive_id=drive_id,
-        split=entry.get("split", "test" if dataset == "cadc" else None),
+        split=entry.get("split"),
         snowfall_level=entry.get("snowfall_level"),
         road_snow_cover=entry.get("road_snow_cover"),
         enu_origin=np.zeros(3),  # filled below once the first fix is known
@@ -266,24 +268,33 @@ def load_drive(
         paired_drive_ids=list(entry.get("paired_drive_ids") or []),
     )
 
-    nov_ts, nov_fixes = _read_novatel(_novatel_source(drive_dir))
+    nov_source = _novatel_source(drive_dir)
+    nov_ts, nov_fixes = _read_novatel(nov_source)
     origin = novatel_to_pose(nov_fixes[0], None, None)[2]
     info.enu_origin = np.asarray(origin, dtype=np.float64)
+    pose_ts = nov_ts
+    if nov_source.parent.name == "raw":
+        # Raw novatel timestamps are arrival times; recover the 20 Hz measurement clock.
+        xy = np.array(
+            [novatel_to_pose(fix, origin, None)[0][:2, 3] for fix in nov_fixes],
+            dtype=np.float64,
+        )
+        pose_ts = regular_clock_ns(nov_ts, xy)
 
     pose_cache: dict[int, np.ndarray] = {}
 
     def pose_at(timestamp_ns: int) -> np.ndarray:
         if timestamp_ns in pose_cache:
             return pose_cache[timestamp_ns]
-        right = int(np.searchsorted(nov_ts, timestamp_ns))
-        if right < len(nov_ts) and int(nov_ts[right]) == timestamp_ns:
+        right = int(np.searchsorted(pose_ts, timestamp_ns))
+        if right < len(pose_ts) and int(pose_ts[right]) == timestamp_ns:
             fix = nov_fixes[right]
-        elif right == 0 or right >= len(nov_ts):
+        elif right == 0 or right >= len(pose_ts):
             fix = nov_fixes[0 if right == 0 else -1]
         else:
             left = right - 1
-            span = int(nov_ts[right]) - int(nov_ts[left])
-            fraction = (timestamp_ns - int(nov_ts[left])) / span
+            span = int(pose_ts[right]) - int(pose_ts[left])
+            fraction = (timestamp_ns - int(pose_ts[left])) / span
             # Raw novatel is ~20 Hz; interpolate at the frame timestamp rather than
             # snapping to the nearest row (up to 25 ms / ~0.4 m error at 15 m/s).
             a, b = nov_fixes[left], nov_fixes[right]

@@ -6,21 +6,119 @@ Iteration and indexing yield frames of the selected part; paths are relative to 
 from __future__ import annotations
 
 import json
+import warnings
 from bisect import bisect_left
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
-import yaml
 from PIL import Image
 
-from snowblind.data import cadc, shards
+from snowblind.data import cadc, kradar, shards
+from snowblind.data.geometry import (
+    compose,
+    invert,
+    novatel_pose_series,
+    regular_clock_ns,
+    transform_box,
+)
 from snowblind.data.records import DriveInfo, Frame, read_tables
+from snowblind.data.splits import load_split_entries
 
-DATASETS = ("cadc", "cadc_clear")
+DATASETS = ("cadc", "cadc_clear", "kradar")
 SPLITS = ("test", "train", "val", None)
 PARTS = ("labeled", "raw")
 _SHARD_PART = {"labeled": "labeled", "raw": "raw_lidar"}
+
+
+@dataclass
+class Sweep:
+    """Previous raw lidar sweep aligned into the current frame."""
+
+    frame: Frame
+    T_lidar_now_lidar_past: np.ndarray  # 4x4 past lidar -> current lidar
+
+
+@dataclass
+class ProcessedFrame:
+    """Processed labeled frame with its previous raw lidar sweeps."""
+
+    frame: Frame
+    sweeps: list[Sweep]
+
+
+def select_processed_frames(
+    frames: Sequence[Frame], dataset: str, rate_hz: float = 3.0
+) -> list[Frame]:
+    """Labeled frames at stack rate; CADC-clear picks the nearest frame to a 3 Hz grid."""
+    ordered = sorted(frames, key=lambda frame: frame.timestamp_ns)
+    if dataset == kradar.DATASET:
+        # K-Radar labels run at 10 Hz; the stack uses every third frame.
+        return ordered[::3]
+    if dataset != "cadc_clear" or len(ordered) < 2:
+        return ordered
+    stamps = np.asarray([frame.timestamp_ns for frame in ordered], dtype=np.int64)
+    step_ns = int(round(1e9 / rate_hz))
+    chosen: list[int] = []
+    for grid_ns in range(int(stamps[0]), int(stamps[-1]) + 1, step_ns):
+        index = int(np.searchsorted(stamps, grid_ns))
+        if index == len(stamps):
+            index = len(stamps) - 1
+        elif index > 0 and grid_ns - stamps[index - 1] <= stamps[index] - grid_ns:
+            index -= 1
+        if not chosen or chosen[-1] != index:
+            chosen.append(index)
+    return [ordered[index] for index in chosen]
+
+
+_MISSING_POSES_WARNED: set[tuple[str, str, str]] = set()
+
+
+def _repose_frame_tables(
+    root: Path, dataset: str, drive_id: str, info: DriveInfo, frames: list[Frame]
+) -> list[Frame]:
+    """Recompute frame and box ENU poses from raw_poses on the regular measurement clock."""
+    poses_file = root / shards.records_dir(dataset, drive_id, "raw_poses") / "poses.parquet"
+    if not poses_file.is_file():
+        # Warn once per drive, not on every load.
+        key = (str(root.resolve()), dataset, drive_id)
+        if key not in _MISSING_POSES_WARNED:
+            _MISSING_POSES_WARNED.add(key)
+            warnings.warn(
+                f"{dataset}/{drive_id}: raw_poses table missing; keeping stored arrival-time poses",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        return frames
+    rows = pq.read_table(poses_file).to_pylist()
+    arrival = np.array([row["timestamp_ns"] for row in rows], dtype=np.int64)
+    raw_poses = np.array([row["T_enu_lidar"] for row in rows], dtype=np.float64).reshape(
+        -1, 4, 4
+    )
+    measure = regular_clock_ns(arrival, raw_poses[:, :2, 3])
+    fixes = np.array(
+        [
+            [
+                row["lat"], row["lon"], row["altitude"], row["undulation"],
+                0.0, 0.0, 0.0, row["roll"], row["pitch"], row["azimuth"],
+            ]
+            for row in rows
+        ],
+        dtype=np.float64,
+    )
+    queries = np.array([frame.timestamp_ns for frame in frames], dtype=np.int64)
+    transforms = novatel_pose_series(
+        queries, measure, fixes, tuple(info.enu_origin), info.calib.T_imu_lidar
+    )
+    for frame, transform in zip(frames, transforms):
+        frame.T_enu_lidar = transform
+        for box in frame.boxes:
+            box.center_enu, box.yaw_enu = transform_box(
+                transform, box.center_lidar, box.yaw_lidar
+            )
+    return frames
 
 
 class SnowblindDataset:
@@ -39,14 +137,11 @@ class SnowblindDataset:
         self.dataset = dataset
         self.split = split
         self.part = part
-        split_file = cadc.DEFAULT_SPLITS_DIR / f"{dataset}.yaml"
-        if not split_file.is_file():
-            raise FileNotFoundError(f"split file not found: {split_file}")
-        entries = (yaml.safe_load(split_file.read_text()) or {}).get("drives", {})
+        self._entries = load_split_entries(dataset)
         self._drives = sorted(
             drive_id
-            for drive_id, entry in entries.items()
-            if (split is None or entry.get("split") == split)
+            for drive_id, entry in self._entries.items()
+            if (split is None or entry["split"] == split)
             and (
                 self._shard_complete(drive_id, part)
                 or self._original_marker(drive_id, part).is_file()
@@ -77,6 +172,8 @@ class SnowblindDataset:
         return all((rec / name).is_file() for name in needed)
 
     def _original_marker(self, drive_id: str, part: str) -> Path:
+        if self.dataset == kradar.DATASET:
+            return kradar.marker(self.root, drive_id)
         drive_dir = self.root / self.dataset / drive_id
         if part == "labeled":
             return drive_dir / "labeled" / "lidar_points" / "timestamps.txt"
@@ -93,14 +190,23 @@ class SnowblindDataset:
                 raise ValueError(
                     f"{self.dataset}/{drive_id}: shard tables have no drive row"
                 )
+            frames = _repose_frame_tables(self.root, self.dataset, drive_id, info, list(frames))
         elif self._original_marker(drive_id, part).is_file():
-            info, frames = cadc.load_drive(self.root, self.dataset, drive_id, part=part)
+            loader = kradar if self.dataset == kradar.DATASET else cadc
+            info, frames = loader.load_drive(self.root, self.dataset, drive_id, part=part)
         else:
             raise FileNotFoundError(
                 f"{self.dataset}/{drive_id}: no {part} records under {self.root} "
                 f"(looked for unpacked shard tables in {self._shard_dir(drive_id, part)} "
                 f"and original layout in {self.root / self.dataset / drive_id})"
             )
+        # Unpacked shards carry the old split and metadata; the split file is authoritative.
+        entry = self._entries.get(drive_id)
+        if entry is not None:
+            info.split = entry["split"]
+            info.snowfall_level = entry["snowfall_level"]
+            info.road_snow_cover = entry["road_snow_cover"]
+            info.paired_drive_ids = list(entry["paired_drive_ids"])
         frames = sorted(frames, key=lambda frame: frame.timestamp_ns)
         self._records[key] = (info, frames)
         return info, frames
@@ -109,6 +215,8 @@ class SnowblindDataset:
         if self._shard_complete(drive_id, part):
             frames_file = self._shard_dir(drive_id, part) / "frames.parquet"
             return pq.read_metadata(frames_file).num_rows
+        if self.dataset == kradar.DATASET:
+            return kradar.drive_length(self.root, drive_id)
         lines = self._original_marker(drive_id, part).read_text().splitlines()
         return sum(1 for line in lines if line.strip())
 
@@ -172,6 +280,26 @@ class SnowblindDataset:
         stop = bisect_left(self._raw_stamps[frame.drive_id], frame.timestamp_ns)
         return raw[max(0, stop - n) : stop]
 
+    def processed_frames(self, drive_id: str, num_sweeps: int = 4) -> list[ProcessedFrame]:
+        """Processed labeled frames with their previous raw lidar sweeps."""
+        frames = select_processed_frames(self.frames(drive_id), self.dataset)
+        processed = []
+        for frame in frames:
+            T_now_past = invert(frame.T_enu_lidar)
+            sweeps = [
+                sweep
+                for sweep in self.sweeps(frame, num_sweeps)
+                if self.dataset != kradar.DATASET
+                or frame.timestamp_ns - sweep.timestamp_ns <= kradar.MAX_SWEEP_AGE_NS
+            ]
+            processed.append(
+                ProcessedFrame(
+                    frame=frame,
+                    sweeps=[Sweep(sweep, compose(T_now_past, sweep.T_enu_lidar)) for sweep in sweeps],
+                )
+            )
+        return processed
+
     def labeled_to_raw(self, drive_id: str) -> list[Frame]:
         """Raw Frame aligned to each labeled-part frame of the drive by timestamp."""
         self._check_drive(drive_id)
@@ -193,7 +321,7 @@ class SnowblindDataset:
         return np.fromfile(path, dtype=np.float32).reshape(-1, 4)
 
     def load_image(self, frame: Frame, cam: int) -> np.ndarray:
-        """Load camera `cam` (0-7) of the frame as RGB uint8 (H, W, 3)."""
+        """Load camera `cam` of the frame as RGB uint8 (H, W, 3)."""
         if not 0 <= cam < len(frame.camera_paths):
             raise IndexError(
                 f"{self.dataset}/{frame.drive_id}: frame has no camera {cam} path"

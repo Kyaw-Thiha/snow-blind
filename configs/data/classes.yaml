@@ -23,6 +23,10 @@ label_map:
   Animals: ignore
   Garbage_Containers_on_Wheels: ignore
   Traffic_Guidance_Objects: ignore
+  # K-Radar. "Bus or Truck" is one class there, so score truck and bus detections together.
+  Sedan: Car
+  Bus or Truck: Truck
+  Motorcycle: ignore
 
 # Internal class -> nuScenes detection class (BEVFusion).
 nuscenes:

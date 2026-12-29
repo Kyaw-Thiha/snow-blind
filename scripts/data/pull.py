@@ -14,7 +14,6 @@ import tempfile
 import time
 from pathlib import Path
 
-import yaml
 from botocore.exceptions import ClientError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,8 +21,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from snowblind.data import shards  # noqa: E402
 from snowblind.data.r2 import R2Client  # noqa: E402
-
-SPLITS_DIR = REPO_ROOT / "configs" / "data" / "splits"
+from snowblind.data.splits import load_split_entries  # noqa: E402
 
 
 def _list_values(values: list[str] | None) -> list[str]:
@@ -34,10 +32,7 @@ def _list_values(values: list[str] | None) -> list[str]:
 
 
 def _select_drives(dataset: str, split: str | None, drives_arg: list[str] | None):
-    split_file = SPLITS_DIR / f"{dataset}.yaml"
-    if not split_file.is_file():
-        raise FileNotFoundError(f"split file not found: {split_file}")
-    entries = (yaml.safe_load(split_file.read_text()) or {}).get("drives", {})
+    entries = load_split_entries(dataset)
     requested = _list_values(drives_arg)
     if requested:
         unknown = [drive_id for drive_id in requested if drive_id not in entries]
@@ -46,7 +41,7 @@ def _select_drives(dataset: str, split: str | None, drives_arg: list[str] | None
         wrong_split = [
             drive_id
             for drive_id in requested
-            if split is not None and entries[drive_id].get("split") != split
+            if split is not None and entries[drive_id]["split"] != split
         ]
         if wrong_split:
             raise ValueError(
@@ -56,7 +51,7 @@ def _select_drives(dataset: str, split: str | None, drives_arg: list[str] | None
     return sorted(
         drive_id
         for drive_id, entry in entries.items()
-        if split is None or entry.get("split") == split
+        if split is None or entry["split"] == split
     )
 
 
