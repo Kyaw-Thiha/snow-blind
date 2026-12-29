@@ -3,16 +3,25 @@ name = "snow-blind"
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 
+[feature.base.dependencies]
+python = ">=3.10,<3.12"
+numpy = "*"
+pyarrow = "*"
+pyyaml = "*"
+pandas = "*"
+scipy = "*"
+tqdm = "*"
+python-dotenv = "*"
+boto3 = "*"
+pyproj = "*"
+
+[feature.base.pypi-dependencies]
+snowblind = { path = ".", editable = true }
+
 [feature.data.dependencies]
 python = "3.11.*"
-numpy = "*"
-pyyaml = "*"
 pillow = "*"
-pyarrow = "*"
 zstandard = "*"
-boto3 = "*"
-python-dotenv = "*"
-tqdm = "*"
 pyproj = "*"
 # Needed to run the gate tests inside the data environment.
 pytest = "*"
@@ -21,8 +30,102 @@ pytest = "*"
 # Headless OpenCV wheel; not published on conda-forge under this name.
 opencv-python-headless = "*"
 
+[feature.track.dependencies]
+python = "3.11.*"
+numpy = "1.26.*"
+numba = "*"
+lap = "*"
+easydict = "*"
+pyquaternion = "*"
+motmetrics = "*"
+# data.geometry imports pyproj when the runner loads a stage's base module.
+pyproj = "*"
+wandb = ">=0.32.0,<0.33"
+
+[feature.track.pypi-dependencies]
+nuscenes-devkit = "*"
+
+[feature.track.activation.env]
+PYTHONPATH = "$PIXI_PROJECT_ROOT/third_party/MCTrack"
+
+[feature.detect]
+platforms = ["linux-64"]
+channels = ["pytorch", "nvidia", "conda-forge"]
+channel-priority = "flexible"
+
+[feature.detect.dependencies]
+python = "3.10.*"
+numpy = "1.26.*"
+pytorch = "==2.1.2"
+torchvision = "==0.16.2"
+pytorch-cuda = "==12.1"
+cuda-nvcc = "12.1.*"
+cuda-cudart-dev = "12.1.*"
+libcusparse-dev = "*"
+libcublas-dev = "*"
+libcusolver-dev = "*"
+libcufft-dev = "*"
+libcurand-dev = "*"
+cuda-nvrtc-dev = "*"
+gcc_linux-64 = "12.*"
+gxx_linux-64 = "12.*"
+pip = "*"
+setuptools = ">=64,<81"
+wheel = "*"
+
+[feature.detect.pypi-dependencies]
+mmengine = "*"
+mmcv = "==2.1.0"
+mmdet = "==3.2.0"
+mmdet3d = { path = "third_party/mmdetection3d", editable = true }
+
+[feature.detect.activation.env]
+CUDA_HOME = "$CONDA_PREFIX"
+CC = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc"
+CXX = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++"
+CPATH = "$CONDA_PREFIX/include:$CONDA_PREFIX/targets/x86_64-linux/include"
+LIBRARY_PATH = "$CONDA_PREFIX/targets/x86_64-linux/lib:$CONDA_PREFIX/targets/x86_64-linux/lib/stubs"
+PIP_NO_BUILD_ISOLATION = "0"
+
+[feature.detect.pypi-options]
+extra-index-urls = ["https://download.pytorch.org/whl/cu121"]
+find-links = [{ url = "https://download.openmmlab.com/mmcv/dist/cu121/torch2.1/index.html" }]
+no-build-isolation = ["mmdet", "mmdet3d"]
+
+[feature.detect.tasks]
+build-bevfusion-ops = { cmd = "python projects/BEVFusion/setup.py build_ext --inplace", cwd = "third_party/mmdetection3d" }
+
+[feature.predict.dependencies]
+python = "3.11.*"
+pytest = "*"
+
+[feature.predict.pypi-dependencies]
+torch = "==2.5.0+cu124"
+torch-geometric = "==2.6.1"
+torch-scatter = "==2.1.2"
+torch-cluster = "==1.6.3"
+lightning = "~=2.5.0"
+av2 = "==0.3.5"
+shapely = "*"
+
+[feature.predict.pypi-options]
+extra-index-urls = ["https://download.pytorch.org/whl/cu124"]
+index-strategy = "unsafe-best-match"
+find-links = [{ url = "https://data.pyg.org/whl/torch-2.5.0+cu124.html" }]
+
+[feature.predict.activation.env]
+PYTHONPATH = "$PIXI_PROJECT_ROOT/third_party/DONUT:$PIXI_PROJECT_ROOT/third_party/SIMPL"
+
 [environments]
-data = ["data"]
+data = ["base", "data"]
+track = ["base", "track"]
+detect = ["base", "detect"]
+predict = ["base", "predict"]
 
 [tasks]
 test = "pytest tests -q"
+pipeline = { cmd = "python -m snowblind.run_detect_track_predict", default-environment = "data" }
+detect = { cmd = "python -m snowblind.run_one_stage --stage detect", default-environment = "detect" }
+track = { cmd = "python -m snowblind.run_one_stage --stage track", default-environment = "track" }
+predict = { cmd = "python -m snowblind.run_one_stage --stage predict", default-environment = "predict" }
+patch-third-party = { cmd = "bash -c 'set -e; for p in third_party/patches/*.patch; do if git apply --check \"$p\" 2>/dev/null; then git apply \"$p\"; echo \"applied $p\"; elif git apply --reverse --check \"$p\" 2>/dev/null; then echo \"already applied $p\"; else echo \"failed to apply $p\" >&2; exit 1; fi; done'" }
