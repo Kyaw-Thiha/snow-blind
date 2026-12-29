@@ -1,4 +1,37 @@
+# Secrets & local notes
 .env
 docs/ai-notes.md
+
+# Environments & caches
 .pixi/
-__pycache__/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Build artifacts & packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Test/coverage output
+.coverage
+.coverage.*
+htmlcov/
+
+# Runs & data output
+runs/
+third_party/*/build/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
