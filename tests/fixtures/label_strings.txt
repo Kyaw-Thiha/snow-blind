@@ -1,0 +1,10 @@
+Car
+Truck
+Bus
+Bicycle
+Horse_and_Buggy
+Pedestrian
+Pedestrian_With_Object
+Animals
+Garbage_Containers_on_Wheels
+Traffic_Guidance_Objects
