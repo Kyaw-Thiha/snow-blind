@@ -20,17 +20,17 @@ Our main questions:
 
 The stack runs unchanged. For each moving agent we check two things: did the detector miss it, and is its forecast error (ADE or FDE) too high? A frame counts as failing when too many of its moving agents fail. No hand labelling is needed.
 
-![The driving stack and how each frame gets a failure label](diagrams/pipeline.png)
+![The driving stack and how each frame gets a failure label](docs/figures/stack_and_failure_label.png)
 
 ### Safety predictors
 
 **VLM judge.** A VLM sees the camera images for one frame and says whether the stack is failing, with a confidence.
 
-![The VLM judge](diagrams/vlm-judge.png)
+![The VLM judge](docs/figures/vlm_judge.png)
 
 **Embedding predictor.** A small network reads the embeddings from detect, track and predict, and outputs the chance that the frame is failing. A VLM can optionally help, either as a teacher during training or as a live input.
 
-![The embedding based safety predictor](diagrams/safety_predictor.png)
+![The embedding based safety predictor](docs/figures/embedding_predictor.png)
 
 ## Data
 
@@ -64,6 +64,8 @@ snow-blind/
 │   ├── vlm/
 │   └── safety_predictor/
 ├── snowblind/
+│   ├── run_detect_track_predict.py    # start here: runs the chains, lists every model
+│   ├── run_one_stage.py               # runs a single detect, track or predict stage
 │   ├── data/                          # CADC and CADC+ loaders, OpenStreetMap to lane adapter
 │   ├── detect/                        # Detector interface and adapters (BEVFusion, ...)
 │   ├── track/                         # Tracker interface and adapters (MCTrack, ...)
@@ -85,7 +87,7 @@ snow-blind/
 │       └── prompted_vlm/              # B6: VLM with no training
 ├── third_party/                       # upstream code as git submodules
 ├── docs/figures/                      # diagrams for this README
-└── scripts/                           # run a stage, evaluate
+└── scripts/                           # data download, checks, evaluation, videos
 ```
 
 ### How the pieces fit together
@@ -102,12 +104,21 @@ We use [pixi](https://pixi.sh) to manage environments. The detector, the forecas
 
 ```bash
 pixi install
-pixi run -e detect  detect   --config configs/detector/bevfusion.yaml
-pixi run -e track   track    --config configs/tracker/mctrack.yaml
-pixi run -e predict predict  --config configs/forecaster/donut.yaml
+pixi run pipeline configs/pipeline/compare.yaml
 ```
 
-These commands are placeholders until the pipeline is in place.
+The pipeline config lists the detectors, trackers and forecasters to combine, and `snowblind/run_detect_track_predict.py` runs every combination. Results go to `runs/<stage>/<chain>/`, for example `runs/predict/lidar+mctrack+donut/`.
+
+```bash
+# only one chain
+pixi run pipeline configs/pipeline/compare.yaml --detect lidar --predict donut
+# show the commands without running them
+pixi run pipeline configs/pipeline/compare.yaml --dry-run
+```
+
+Finished drives are skipped. After changing a stage config or adapter, pass `--force` or give the option a new name in the pipeline config.
+
+To add a model, write its adapter, add it to `REGISTRY` in `snowblind/run_detect_track_predict.py`, add a config file with the same name, and list it in the pipeline config.
 
 ## Evaluation
 

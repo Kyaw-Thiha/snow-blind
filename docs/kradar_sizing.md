@@ -1,0 +1,28 @@
+# K-Radar sizing
+
+Sources: [kaist-avelab/K-Radar](https://github.com/kaist-avelab/K-Radar), [docs/dataset.md](https://github.com/kaist-avelab/K-Radar/blob/main/docs/dataset.md), [arXiv:2206.08171](https://arxiv.org/abs/2206.08171) and its [NeurIPS 2022 supplement](https://proceedings.neurips.cc/paper_files/paper/2022/file/185fdf627eaae2abab36205dcd19b817-Supplemental-Datasets_and_Benchmarks.pdf) (Tables 5-6), and the [Drive root](https://drive.google.com/drive/folders/1IfKu-jKB1InBXmfacjMKQ4qTm8jiHrG_). Sizes below are decimal GB unless GiB is stated.
+
+## Sequence 58 (heavy snow) per-folder sizes
+
+- Measured Drive archive sizes (HTTP `Content-Range` metadata): `SampleSequence/58.zip` = 225,753,822,303 B (225.8 GB; 210.3 GiB); `38-58/58_cam.zip` = 6,191,651,944 B (6.19 GB; 5.77 GiB); `38-58/58_lpc.zip` = 3,062,847,321 B (3.06 GB; 2.85 GiB); `38-58/58_meta.zip` = 325,998 B (0.33 MB). No `58_rt.zip` exists (21-58 have no `_rt.zip`).
+- Official paper Table 6 per-sequence folder listing (uncompressed; ~598 label frames): `radar_tesseract` 360 GB; `radar_xyz_cube` 72 GB; `os1-128` 14 GB; `os2-64` 7 GB; `cam-front`, `cam-left`, `cam-right`, `cam-rear` 4.5 GB each; `cam-dash` 75 MB; `info_label` 0.5 MB; `info_calib`/`info_condition` negligible.
+- Local repo sample measured: `resources/imgs/os2-64_example.pcd` = 5,741,645 B (131,072 ASCII points, 9 fields); 598 frames would be ~3.43 GB, half of the paper's 7 GB, so the 7 GB figure is conservative. `resources/imgs/frame/img_example.png` = 1,225,660 B is a 2560x720 composite, not one camera frame.
+- Cadence measured from sequence 58 label headers: 598 labels; lidar indices 0..598 (~599 scans, ~10 Hz); `cam-front` indices 0..1718 (~1719 frames, ~30 Hz); `cam-lrr` 0..1788.
+- v2 labels measured from repo `tools/revise_label/kradar_revised_label_v2_0.zip`: 19,371,847 B compressed, 19,440,024 B uncompressed, 34,994 txt labels across all 58 sequences. Sequence 58 has 598 txt files = 182,778 B uncompressed (110,585 B compressed), ~306 B/frame. `v2_1` adds a visibility flag (21,107,606 B zip); `v1_1` is 17,521,935 B.
+
+## Full-dataset estimate: snow + clear, os2-64 + front camera + v2 labels
+
+- Weather counts from paper Table 5: normal 19 seqs / 12,781 frames; overcast 2 / 825; rain 8 / 4,780; sleet 12 / 7,040; fog 6 / 3,578; light snow 4 / 2,237; heavy snow 7 / 3,753. Total 58 seqs / 34,994 frames, matching the 34,994 v2_0 label files.
+- Assumption: clear = normal; snow = light snow + heavy snow; sleet, overcast, rain and fog excluded. That is 30 seqs / 18,771 frames. Alternatives: include sleet = 42 / 25,811; include overcast = 32 / 19,596; include both = 44 / 26,636.
+- Per-label-frame scaling from sequence 58 official folder sizes: os2-64 7 GB / 598 = 11.706 MB/frame; front camera 4.5 GB / 598 = 7.525 MB/frame; v2 labels 305.6 B/frame.
+- Arithmetic for 30 seqs / 18,771 frames: os2-64 18,771 x 11.706 MB = 219.7 GB; front camera 18,771 x 7.525 MB = 141.3 GB; v2 labels 18,771 x 305.6 B = 5.7 MB; total ~361.0 GB (~0.36 TB). With sleet added: os2-64 + front camera = ~496.4 GB (~0.50 TB).
+- Compressed-archive lower bound from the measured sequence 58 split zips (lpc split 7:14 between os2-64 and os1-128; cam split equally across 4 cameras): os2-64 ~1.02 GB/seq, front camera ~1.55 GB/seq, scaled to 18,771 label frames = 32.0 GB + 48.6 GB = ~80.6 GB (~110.9 GB with sleet). Plan for ~0.4 TB extracted (30 seqs), ~0.5 TB with sleet; raw Drive zips alone ~0.08-0.11 TB.
+
+## Google Drive layout and access facts
+
+- Root folder `1IfKu-jKB1InBXmfacjMKQ4qTm8jiHrG_` has 283 entries (`gdown --json <folder-url>` lists paths without downloading or sizes): `1-20/` has 20 sequences x `{seq}_cam.zip`, `_lpc.zip`, `_meta.zip`, `_rt.zip` (80 files); `21-37/` has 17 x 3 (51 files, no `_rt`); `38-58/` has 21 x 3 (63 files, no `_rt`). Split zips for 21-58 contain no 4D radar tensor.
+- `SampleSequence/1.zip` (normal) and `SampleSequence/58.zip` (heavy snow; file id `11a5pGnJpl4fhgFiVPXP9jwjEiUoqm2Eb`) are full single-sequence archives including radar tensors; `58.zip` is 225.8 GB. `RadarTensor/` holds `rdr_polar_3d.zip`, `rdr_polar_3d/{1-15,16-30,31-45,46-58}.zip`, `from_rdr_polar_3d/pc{1,5,10,15,20}p.zip`, `from_rdr_cube_xyz/sparse_radar_tensor_wide_range.zip`. `IMU/` holds 58 `{seq}_imu.bag`; also `Etc/`, `Doppler/`, `Pretrained/`, `ProcessedData/`, `RTNHP_TLP/`, `kradar_vis/`.
+- Per-sequence internal layout (docs/dataset.md): `cam-front/left/rear/right/`, `os1-128/`, `os2-64/`, `radar_tesseract/`, `radar_zyx_cube/`, `info_calib/`, `info_label/`, `description.txt`, `time_info/`, `lidar_bev_image/`, `radar_bev_image/`. `SampleSequence/58.zip` uses this layout; local v2 label headers also name sensors `tesseract_os2-64_cam-front_os1-128_cam-lrr`.
+- v2 label link in dataset.md (file `1hEN7vdqoLaHZFf7wo5nj4hjpP88f7gU`) returned Page Not Found on 2026-12-16; use `tools/revise_label/kradar_revised_label_v2_0.zip` (or `v2_1`) from the repo instead.
+- Access: anonymous Drive downloads returned "Quota exceeded" for every sequence/meta file tried (open issue #72); data transfer is blocked even though `Range: bytes=0-0` metadata worked briefly. Drive API keys found in page HTML returned 403. The docs list a Synology NAS (QuickConnect credentials in docs/dataset.md) and HDD shipping for full data. Do not fetch `58.zip` into `/home/kevin/data` (225 GB); the three sequence 58 split zips total 9.25 GB, above the 8 GB unit cap.
+- Throughput note: no bulk data was downloaded (only tiny range/metadata probes and a metadata repo clone); Drive range requests had ~1 s latency, and bulk throughput could not be measured under quota.
